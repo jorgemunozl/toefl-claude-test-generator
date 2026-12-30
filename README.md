@@ -14,7 +14,7 @@ score and a PDF** that explains every mistake. Progress is tracked across attemp
 ## Quick start
 
 ```bash
-# needs Python 3.10+, Claude Code (`claude` on PATH, logged in), make, and Chrome/Edge for PDFs
+# needs Python 3.10+, Claude Code (`claude` on PATH, logged in), make, and Chrome/Edge/Firefox for PDFs
 make setup            # Python deps
 make setup-speech     # optional but recommended: Whisper, so speaking can be graded
 make sample           # take the bundled sample test right away
@@ -96,7 +96,7 @@ make test ─► claude -p "/toefl-generate full"        .claude/skills/toefl-ge
                ├─ score.py        objective scoring + Listen & Repeat accuracy
                ├─ claude -p "/toefl-grade …"  rubric scores, quoted mistakes, fixes, priorities
                ├─ score.py        bands 1–6, CEFR, estimated 0–120  (conversion tables in the spec)
-               └─ report.py       report.html → report.pdf (headless Chrome/Edge or Playwright)
+               └─ report.py       report.html → report.pdf (Playwright, headless Chrome/Edge, or Firefox)
 make trends ─► claude -p "/toefl-trends" → results/trends/trends.pdf
 start page  ─► Spelling trainer (tools/spelling.py): misspelt words from every grading → spaced-repetition drill
 ```

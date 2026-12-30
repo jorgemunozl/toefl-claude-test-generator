@@ -1,10 +1,12 @@
 """Render results/<attempt>/report.html and report.pdf.
 
-PDF engines tried in order: Playwright (if installed) -> headless Chrome/Edge/Chromium (CHROME_BIN or auto-detect).
+PDF engines tried in order: Playwright (if installed) -> headless Chrome/Edge/Chromium (CHROME_BIN or auto-detect)
+-> headless Firefox through Selenium (FIREFOX_BIN or auto-detect).
 If neither is available only the HTML report is written.
 """
 from __future__ import annotations
 
+import base64
 import os
 import shutil
 import subprocess
@@ -36,6 +38,33 @@ def opt(d: Path, name: str, default=None):
     return load_json(p) if p.exists() else default
 
 
+def firefox_to_pdf(html: Path, pdf: Path) -> str | None:
+    """Firefox has no print-to-pdf flag, so print through WebDriver. Selenium fetches geckodriver on first use."""
+    os.environ.setdefault("SE_AVOID_STATS", "true")     # no Selenium Manager usage statistics
+    try:
+        from selenium import webdriver
+        from selenium.webdriver.common.print_page_options import PrintOptions
+        options = webdriver.FirefoxOptions()
+        options.add_argument("-headless")
+        if exe := os.environ.get("FIREFOX_BIN"):
+            options.binary_location = exe
+        page = PrintOptions()
+        page.page_width, page.page_height = 21.0, 29.7          # A4, in cm
+        page.margin_top = page.margin_bottom = 1.4
+        page.margin_left = page.margin_right = 1.2
+        page.background = True
+        driver = webdriver.Firefox(options=options)
+        try:
+            driver.get(html.resolve().as_uri())
+            pdf.write_bytes(base64.b64decode(driver.print_page(page)))
+        finally:
+            driver.quit()
+        return "firefox"
+    except Exception as e:
+        print(f"Firefox PDF failed ({e.__class__.__name__}): {str(e).splitlines()[0] if str(e) else ''}", file=sys.stderr)
+        return None
+
+
 def html_to_pdf(html: Path, pdf: Path) -> str | None:
     try:
         from playwright.sync_api import sync_playwright
@@ -58,7 +87,7 @@ def html_to_pdf(html: Path, pdf: Path) -> str | None:
                             f"--print-to-pdf={pdf}", html.as_uri()], capture_output=True, timeout=120)
         if pdf.exists() and pdf.stat().st_size > 0:
             return Path(exe).name
-    return None
+    return firefox_to_pdf(html, pdf)
 
 
 def context(d: Path) -> dict:
@@ -114,7 +143,7 @@ def render(d: Path) -> Path:
     pdf.unlink(missing_ok=True)
     engine = html_to_pdf(html, pdf)
     if not engine:
-        print("No PDF engine found (install Chrome/Edge or `pip install playwright && playwright install chromium`); HTML only.")
+        print("No PDF engine worked (install Chrome/Edge/Firefox, or `pip install playwright && playwright install chromium`); HTML only.")
         return html
     return pdf
 
